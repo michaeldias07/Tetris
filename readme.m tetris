@@ -1,0 +1,198 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <conio.h>
+#include <windows.h>
+
+#define LARGURA 10
+#define ALTURA 20
+#define VAZIO 0
+
+// Formas das peças
+int pecas[4][4][4] = {
+    {{1,1,1,1}, {0,0,0,0}, {0,0,0,0}, {0,0,0,0}}, // I
+    {{1,1,0,0}, {1,1,0,0}, {0,0,0,0}, {0,0,0,0}}, // O
+    {{1,1,1,0}, {0,1,0,0}, {0,0,0,0}, {0,0,0,0}}, // T
+    {{1,1,1,0}, {1,0,0,0}, {0,0,0,0}, {0,0,0,0}}  // L
+};
+
+int tabuleiro[ALTURA][LARGURA];
+int peca_x, peca_y, peca_tipo, peca_rotacao;
+
+void inicializar() {
+    for(int i = 0; i < ALTURA; i++) {
+        for(int j = 0; j < LARGURA; j++) {
+            tabuleiro[i][j] = VAZIO;
+        }
+    }
+}
+
+void nova_peca() {
+    peca_x = LARGURA / 2 - 2;
+    peca_y = 0;
+    peca_tipo = rand() % 4;
+    peca_rotacao = 0;
+}
+
+void desenhar() {
+    system("cls");
+    printf("=== TETRIS BASICO ===\n");
+    
+    // Cria tabuleiro temporário com a peça atual
+    int temp[ALTURA][LARGURA];
+    for(int i = 0; i < ALTURA; i++) {
+        for(int j = 0; j < LARGURA; j++) {
+            temp[i][j] = tabuleiro[i][j];
+        }
+    }
+    
+    // Adiciona peça atual ao temporário
+    for(int i = 0; i < 4; i++) {
+        for(int j = 0; j < 4; j++) {
+            if(pecas[peca_tipo][peca_rotacao][i * 4 + j] && 
+               peca_y + i < ALTURA && peca_x + j < LARGURA) {
+                temp[peca_y + i][peca_x + j] = peca_tipo + 1;
+            }
+        }
+    }
+    
+    // Desenha tabuleiro
+    for(int i = 0; i < ALTURA; i++) {
+        printf("|");
+        for(int j = 0; j < LARGURA; j++) {
+            if(temp[i][j] == VAZIO) {
+                printf(" .");
+            } else {
+                printf(" #");
+            }
+        }
+        printf(" |\n");
+    }
+    printf("+");
+    for(int j = 0; j < LARGURA * 2 + 1; j++) printf("-");
+    printf("+\n");
+}
+
+int colisao() {
+    for(int i = 0; i < 4; i++) {
+        for(int j = 0; j < 4; j++) {
+            if(pecas[peca_tipo][peca_rotacao][i * 4 + j]) {
+                int novo_x = peca_x + j;
+                int novo_y = peca_y + i;
+                
+                if(novo_x < 0 || novo_x >= LARGURA || 
+                   novo_y >= ALTURA || 
+                   (novo_y >= 0 && tabuleiro[novo_y][novo_x] != VAZIO)) {
+                    return 1;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+void fixar_peca() {
+    for(int i = 0; i < 4; i++) {
+        for(int j = 0; j < 4; j++) {
+            if(pecas[peca_tipo][peca_rotacao][i * 4 + j] && 
+               peca_y + i >= 0 && peca_y + i < ALTURA && 
+               peca_x + j >= 0 && peca_x + j < LARGURA) {
+                tabuleiro[peca_y + i][peca_x + j] = peca_tipo + 1;
+            }
+        }
+    }
+}
+
+void limpar_linhas() {
+    for(int i = ALTURA - 1; i >= 0; i--) {
+        int linha_cheia = 1;
+        for(int j = 0; j < LARGURA; j++) {
+            if(tabuleiro[i][j] == VAZIO) {
+                linha_cheia = 0;
+                break;
+            }
+        }
+        
+        if(linha_cheia) {
+            // Move todas as linhas para baixo
+            for(int k = i; k > 0; k--) {
+                for(int j = 0; j < LARGURA; j++) {
+                    tabuleiro[k][j] = tabuleiro[k-1][j];
+                }
+            }
+            // Limpa a linha do topo
+            for(int j = 0; j < LARGURA; j++) {
+                tabuleiro[0][j] = VAZIO;
+            }
+        }
+    }
+}
+
+void rotacionar() {
+    int rotacao_antiga = peca_rotacao;
+    peca_rotacao = (peca_rotacao + 1) % 4;
+    
+    if(colisao()) {
+        peca_rotacao = rotacao_antiga;
+    }
+}
+
+int main() {
+    srand(GetTickCount());
+    inicializar();
+    nova_peca();
+    
+    printf("Controles: A (esq), D (dir), S (baixo), W (girar), Q (sair)\n");
+    printf("Pressione qualquer tecla para comecar...");
+    getch();
+    
+    while(1) {
+        desenhar();
+        
+        // Movimento para baixo automático
+        peca_y++;
+        if(colisao()) {
+            peca_y--;
+            fixar_peca();
+            limpar_linhas();
+            nova_peca();
+            
+            if(colisao()) {
+                printf("GAME OVER!\n");
+                break;
+            }
+        }
+        
+        // Controles
+        if(kbhit()) {
+            char tecla = getch();
+            
+            switch(tecla) {
+                case 'a': case 'A':
+                    peca_x--;
+                    if(colisao()) peca_x++;
+                    break;
+                    
+                case 'd': case 'D':
+                    peca_x++;
+                    if(colisao()) peca_x--;
+                    break;
+                    
+                case 's': case 'S':
+                    peca_y++;
+                    if(colisao()) peca_y--;
+                    break;
+                    
+                case 'w': case 'W':
+                    rotacionar();
+                    break;
+                    
+                case 'q': case 'Q':
+                    return 0;
+            }
+        }
+        
+        Sleep(500); // Delay de 500ms
+    }
+    
+    return 0;
+}
